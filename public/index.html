@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Bot-Hosting Claimer</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg: #0d0f14;
+  --bg2: #13161e;
+  --bg3: #1a1d27;
+  --border: #2a2d3a;
+  --border2: #353848;
+  --text: #e8eaf0;
+  --text2: #9096a8;
+  --accent: #4ade80;
+  --accent2: #22c55e;
+  --accentDim: rgba(74,222,128,0.12);
+  --warn: #f59e0b;
+  --err: #f87171;
+  --blue: #60a5fa;
+  --mono: 'JetBrains Mono', monospace;
+  --sans: 'Inter', sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;padding:0}
+
+/* ── Layout ── */
+.app{max-width:720px;margin:0 auto;padding:24px 16px 64px}
+
+/* ── Header ── */
+.header{padding:28px 0 20px;border-bottom:1px solid var(--border);margin-bottom:24px}
+.header h1{font-family:var(--mono);font-size:20px;font-weight:700;letter-spacing:-0.5px}
+.header h1 span{color:var(--accent)}
+.header p{font-size:13px;color:var(--text2);margin-top:6px}
+
+/* ── Token status badge ── */
+.token-badge{display:inline-flex;align-items:center;gap:6px;background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:4px 10px;font-family:var(--mono);font-size:12px;color:var(--text2);margin-top:8px}
+.token-badge.ok{border-color:rgba(74,222,128,0.3);color:var(--accent)}
+.token-dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+
+/* ── Card ── */
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:16px}
+.card-title{font-size:13px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.card-title svg{opacity:.6}
+
+/* ── Form ── */
+label{display:block;font-size:12px;color:var(--text2);margin-bottom:6px;font-weight:500}
+input,select{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px 12px;color:var(--text);font-size:14px;font-family:var(--sans);outline:none;transition:border-color .2s}
+input:focus,select:focus{border-color:var(--accent)}
+input::placeholder{color:#4a4f62}
+select option{background:var(--bg3)}
+.field{margin-bottom:14px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:480px){.row{grid-template-columns:1fr}}
+
+/* ── Buttons ── */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 18px;border-radius:8px;border:none;cursor:pointer;font-size:14px;font-weight:600;font-family:var(--sans);transition:all .15s;white-space:nowrap}
+.btn-primary{background:var(--accent);color:#0a1208}
+.btn-primary:hover:not(:disabled){background:var(--accent2);transform:translateY(-1px)}
+.btn-ghost{background:var(--bg3);color:var(--text2);border:1px solid var(--border)}
+.btn-ghost:hover:not(:disabled){border-color:var(--border2);color:var(--text)}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none!important}
+.btn-sm{padding:7px 14px;font-size:13px}
+.btn-full{width:100%}
+
+/* ── Account info panel ── */
+.info-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:4px}
+.info-item{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:12px}
+.info-item .lbl{font-size:11px;color:var(--text2);margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px}
+.info-item .val{font-size:16px;font-weight:700;font-family:var(--mono);color:var(--text)}
+.info-item .val.coins{color:var(--accent);font-size:20px}
+.server-list{margin-top:8px}
+.server-row{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:7px;margin-bottom:6px;font-size:13px}
+.server-row .sname{font-weight:600}
+.status-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.status-online{background:#4ade80}
+.status-offline{background:#f87171}
+.status-other{background:#f59e0b}
+.tx-list{margin-top:8px}
+.tx-row{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px}
+.tx-row:last-child{border:none}
+.tx-amount.pos{color:var(--accent)}
+.tx-amount.neg{color:var(--err)}
+
+/* ── 3-round claim section ── */
+.rounds{display:flex;gap:10px;margin-bottom:16px}
+.round-card{flex:1;background:var(--bg3);border:2px solid var(--border);border-radius:10px;padding:14px 10px;text-align:center;transition:all .2s;position:relative;overflow:hidden}
+.round-card.active{border-color:var(--accent);background:var(--accentDim)}
+.round-card.done{border-color:rgba(74,222,128,0.25);opacity:.7}
+.round-card.done::after{content:'✓';position:absolute;top:6px;right:8px;font-size:14px;color:var(--accent)}
+.round-card .rnum{font-family:var(--mono);font-size:11px;color:var(--text2);margin-bottom:4px}
+.round-card .rreward{font-family:var(--mono);font-size:22px;font-weight:700;color:var(--accent)}
+.round-card .rreward span{font-size:12px}
+.round-card .rlabel{font-size:11px;color:var(--text2);margin-top:2px}
+
+/* ── Captcha section ── */
+.captcha-box{background:var(--bg3);border:1px dashed var(--border2);border-radius:8px;padding:14px;margin-bottom:14px}
+.captcha-box .ctitle{font-size:12px;color:var(--warn);font-weight:600;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+#hcaptcha-widget{min-height:72px;display:flex;align-items:center;justify-content:center}
+.captcha-token-preview{margin-top:8px;font-family:var(--mono);font-size:11px;color:var(--accent);word-break:break-all;max-height:40px;overflow:hidden}
+.auto-solve-row{display:flex;gap:8px;margin-top:10px}
+.auto-solve-row input{flex:1}
+
+/* ── Log / result ── */
+.log{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:14px;font-family:var(--mono);font-size:12px;color:var(--text2);min-height:56px;max-height:200px;overflow-y:auto;line-height:1.7}
+.log .line-ok{color:var(--accent)}
+.log .line-err{color:var(--err)}
+.log .line-warn{color:var(--warn)}
+.log .line-info{color:var(--blue)}
+
+/* ── Progress bar ── */
+.progress-bar{height:3px;background:var(--border);border-radius:2px;overflow:hidden;margin-bottom:14px}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--accent),#86efac);border-radius:2px;transition:width .4s ease;width:0}
+
+/* ── Cooldown timer ── */
+.cooldown-box{background:var(--bg3);border:1px solid rgba(245,158,11,.25);border-radius:8px;padding:12px 14px;margin-bottom:14px;display:none}
+.cooldown-box.show{display:block}
+.cooldown-label{font-size:12px;color:var(--warn);margin-bottom:4px;font-weight:600}
+.cooldown-time{font-family:var(--mono);font-size:24px;font-weight:700;color:var(--warn)}
+
+/* ── Spinner ── */
+.spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── Tabs ── */
+.tabs{display:flex;gap:4px;margin-bottom:20px;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:4px}
+.tab{flex:1;padding:9px;border:none;background:none;color:var(--text2);font-family:var(--sans);font-size:13px;font-weight:500;border-radius:7px;cursor:pointer;transition:all .15s}
+.tab.active{background:var(--bg3);color:var(--text);border:1px solid var(--border2)}
+
+/* ── misc ── */
+.hidden{display:none!important}
+.divider{height:1px;background:var(--border);margin:16px 0}
+.hint{font-size:12px;color:var(--text2);margin-top:6px;line-height:1.5}
+.flex-between{display:flex;align-items:center;justify-content:space-between}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Header -->
+  <div class="header">
+    <h1>⚡ Bot-Hosting <span>Claimer</span></h1>
+    <p>Claim free coins tự động · 3 lần claim · Render.com Hosting</p>
+    <div class="token-badge" id="tokenBadge">
+      <div class="token-dot"></div>
+      <span id="tokenBadgeTxt">chưa nhập token</span>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('claim')">🪙 Claim Coins</button>
+    <button class="tab" onclick="switchTab('info')">👤 Tài khoản</button>
+  </div>
+
+  <!-- ═══════════ TAB: CLAIM ═══════════ -->
+  <div id="tab-claim">
+    <!-- Token & config card -->
+    <div class="card">
+      <div class="card-title">⚙ Cấu hình</div>
+      <div class="row">
+        <div class="field">
+          <label>TOKEN BOT-HOSTING.NET *</label>
+          <input type="password" id="inp-token" placeholder="Bearer JWT..." autocomplete="off"/>
+        </div>
+        <div class="field">
+          <label>CAPTCHA PROVIDER</label>
+          <select id="inp-provider">
+            <option value="manual">Tự giải (miễn phí)</option>
+            <option value="yescaptcha">YesCaptcha</option>
+            <option value="2captcha">2Captcha</option>
+          </select>
+        </div>
+      </div>
+      <div class="field" id="apikey-field" style="display:none">
+        <label>CAPTCHA CLIENT KEY</label>
+        <input type="text" id="inp-captchaKey" placeholder="YesCaptcha / 2Captcha API key..."/>
+      </div>
+      <div class="flex-between" style="gap:8px;margin-top:4px">
+        <button class="btn btn-ghost btn-sm" id="btn-show-token" onclick="toggleShowToken()">👁 Hiện token</button>
+        <button class="btn btn-ghost btn-sm" onclick="clearStorage()">🗑 Xoá lưu</button>
+        <span id="save-status" style="font-size:12px;color:var(--text2)"></span>
+      </div>
+    </div>
+
+    <!-- 3-round display -->
+    <div class="card">
+      <div class="card-title">🎯 3 lần claim</div>
+      <div class="rounds">
+        <div class="round-card active" id="round-1">
+          <div class="rnum">LẦN 1</div>
+          <div class="rreward">+4<span>xu</span></div>
+          <div class="rlabel">Lần đầu</div>
+        </div>
+        <div class="round-card" id="round-2">
+          <div class="rnum">LẦN 2</div>
+          <div class="rreward">+5<span>xu</span></div>
+          <div class="rlabel">Bonus</div>
+        </div>
+        <div class="round-card" id="round-3">
+          <div class="rnum">LẦN 3</div>
+          <div class="rreward">+1<span>xu</span></div>
+          <div class="rlabel">Cuối</div>
+        </div>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      <div style="font-size:12px;color:var(--text2);margin-bottom:14px">
+        Tổng: <strong style="color:var(--accent);font-family:var(--mono)" id="totalEarned">0xu</strong> đã claim trong phiên này
+      </div>
+
+      <!-- Cooldown box -->
+      <div class="cooldown-box" id="cooldown-box">
+        <div class="cooldown-label">⏳ Cooldown — chưa thể claim</div>
+        <div class="cooldown-time" id="cooldown-timer">--:--:--</div>
+      </div>
+
+      <!-- Captcha section (manual) -->
+      <div class="captcha-box" id="captcha-section" style="display:none">
+        <div class="ctitle">⚡ Giải hCaptcha (miễn phí)</div>
+        <div id="hcaptcha-widget"></div>
+        <div class="captcha-token-preview" id="captcha-preview"></div>
+        <p class="hint">Bấm ô check ở trên để giải. Token có hiệu lực ~2 phút — giải xong bấm Claim ngay.</p>
+      </div>
+
+      <!-- Claim button -->
+      <button class="btn btn-primary btn-full" id="btn-claim" onclick="startClaim()">
+        🚀 Claim ngay (lần <span id="claimRoundTxt">1</span>/3)
+      </button>
+      <p class="hint" style="margin-top:10px">One-shot: tự bấm lại sau cooldown, server không loop hộ.</p>
+    </div>
+
+    <!-- Log -->
+    <div class="card">
+      <div class="card-title flex-between">
+        <span>📋 Log</span>
+        <button class="btn btn-ghost btn-sm" onclick="clearLog()">Xoá</button>
+      </div>
+      <div class="log" id="log">Bấm <strong>Claim ngay</strong> để bắt đầu.</div>
+    </div>
+  </div>
+
+  <!-- ═══════════ TAB: INFO ═══════════ -->
+  <div id="tab-info" class="hidden">
+    <div class="card">
+      <div class="card-title flex-between">
+        <span>👤 Thông tin tài khoản</span>
+        <button class="btn btn-primary btn-sm" id="btn-fetch-info" onclick="fetchInfo()">Lấy info</button>
+      </div>
+      <div id="info-placeholder" style="font-size:13px;color:var(--text2)">Nhập token bên tab Claim rồi bấm Lấy info.</div>
+      <div id="info-content" class="hidden">
+        <div class="info-grid">
+          <div class="info-item">
+            <div class="lbl">Username</div>
+            <div class="val" id="i-username">—</div>
+          </div>
+          <div class="info-item">
+            <div class="lbl">Số dư coins</div>
+            <div class="val coins" id="i-coins">—</div>
+          </div>
+          <div class="info-item">
+            <div class="lbl">Discord ID</div>
+            <div class="val" id="i-discord" style="font-size:13px">—</div>
+          </div>
+          <div class="info-item">
+            <div class="lbl">Servers</div>
+            <div class="val" id="i-servers">—</div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+        <div style="font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Servers</div>
+        <div id="i-server-list"></div>
+
+        <div class="divider"></div>
+        <div style="font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">5 giao dịch gần nhất</div>
+        <div class="tx-list" id="i-tx-list"></div>
+
+        <div class="divider"></div>
+        <div style="font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Free Coins Status</div>
+        <div id="i-free-status" style="font-size:13px"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- hCaptcha script -->
+<script src="https://js.hcaptcha.com/1/api.js" async defer></script>
+<script>
+// ── State ─────────────────────────────────────────────────────────────────
+const REWARDS = [4, 5, 1];
+let currentRound = 1;
+let totalEarned  = 0;
+let captchaToken = '';
+let cooldownInterval = null;
+let hcaptchaWidgetId = null;
+
+// ── Tab switch ────────────────────────────────────────────────────────────
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById('tab-claim').classList.toggle('hidden', tab !== 'claim');
+  document.getElementById('tab-info').classList.toggle('hidden', tab !== 'info');
+}
+
+// ── LocalStorage ──────────────────────────────────────────────────────────
+function saveToStorage() {
+  const token = document.getElementById('inp-token').value;
+  const provider = document.getElementById('inp-provider').value;
+  const captchaKey = document.getElementById('inp-captchaKey').value;
+  if (token) localStorage.setItem('bh_token', token);
+  localStorage.setItem('bh_provider', provider);
+  if (captchaKey) localStorage.setItem('bh_captchaKey', captchaKey);
+  document.getElementById('save-status').textContent = '💾 Đã lưu';
+  setTimeout(() => document.getElementById('save-status').textContent = '', 1500);
+}
+
+function loadFromStorage() {
+  const token = localStorage.getItem('bh_token');
+  const provider = localStorage.getItem('bh_provider');
+  const captchaKey = localStorage.getItem('bh_captchaKey');
+  if (token) {
+    document.getElementById('inp-token').value = token;
+    updateTokenBadge(token);
+  }
+  if (provider) document.getElementById('inp-provider').value = provider;
+  if (captchaKey) document.getElementById('inp-captchaKey').value = captchaKey;
+  onProviderChange();
+}
+
+function clearStorage() {
+  localStorage.removeItem('bh_token');
+  localStorage.removeItem('bh_provider');
+  localStorage.removeItem('bh_captchaKey');
+  document.getElementById('inp-token').value = '';
+  document.getElementById('inp-captchaKey').value = '';
+  updateTokenBadge('');
+  document.getElementById('save-status').textContent = '🗑 Đã xoá';
+  setTimeout(() => document.getElementById('save-status').textContent = '', 1500);
+}
+
+// ── Token badge & toggle ──────────────────────────────────────────────────
+function updateTokenBadge(token) {
+  const badge = document.getElementById('tokenBadge');
+  const txt   = document.getElementById('tokenBadgeTxt');
+  if (token && token.length > 10) {
+    badge.classList.add('ok');
+    txt.textContent = token.slice(0,6) + '···' + token.slice(-4);
+  } else {
+    badge.classList.remove('ok');
+    txt.textContent = 'chưa nhập token';
+  }
+}
+
+function toggleShowToken() {
+  const inp = document.getElementById('inp-token');
+  const btn = document.getElementById('btn-show-token');
+  if (inp.type === 'password') { inp.type = 'text'; btn.textContent = '🙈 Ẩn token'; }
+  else { inp.type = 'password'; btn.textContent = '👁 Hiện token'; }
+}
+
+// ── Provider change ───────────────────────────────────────────────────────
+function onProviderChange() {
+  const p = document.getElementById('inp-provider').value;
+  const apiField = document.getElementById('apikey-field');
+  const captchaSection = document.getElementById('captcha-section');
+  if (p === 'manual') {
+    apiField.style.display = 'none';
+    captchaSection.style.display = 'block';
+    renderHcaptcha();
+  } else {
+    apiField.style.display = 'block';
+    captchaSection.style.display = 'none';
+  }
+}
+
+function renderHcaptcha() {
+  const container = document.getElementById('hcaptcha-widget');
+  if (!window.hcaptcha || hcaptchaWidgetId !== null) return;
+  try {
+    hcaptchaWidgetId = hcaptcha.render(container, {
+      sitekey: '21335a07-5b97-4a79-b1e9-b197dc35017a',
+      theme: 'dark',
+      callback: (token) => {
+        captchaToken = token;
+        document.getElementById('captcha-preview').textContent = '✅ Token: ' + token.slice(0,40) + '...';
+        addLog('✅ hCaptcha đã giải xong — bấm Claim ngay!', 'ok');
+      },
+      'expired-callback': () => {
+        captchaToken = '';
+        document.getElementById('captcha-preview').textContent = '';
+        addLog('⚠ hCaptcha token hết hạn — giải lại!', 'warn');
+      }
+    });
+  } catch(e) { /* hcaptcha not loaded yet */ }
+}
+
+// Retry render if hcaptcha not loaded yet
+function ensureHcaptcha() {
+  if (document.getElementById('inp-provider').value === 'manual' && !hcaptchaWidgetId) {
+    if (window.hcaptcha) renderHcaptcha();
+    else setTimeout(ensureHcaptcha, 500);
+  }
+}
+
+// ── Rounds UI ─────────────────────────────────────────────────────────────
+function updateRoundsUI() {
+  for (let i = 1; i <= 3; i++) {
+    const el = document.getElementById('round-' + i);
+    el.classList.remove('active', 'done');
+    if (i < currentRound) el.classList.add('done');
+    else if (i === currentRound) el.classList.add('active');
+  }
+  const pct = ((currentRound - 1) / 3) * 100;
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('claimRoundTxt').textContent = currentRound;
+  document.getElementById('totalEarned').textContent = totalEarned + 'xu';
+}
+
+// ── Cooldown timer ─────────────────────────────────────────────────────────
+function startCooldown(ms) {
+  if (cooldownInterval) clearInterval(cooldownInterval);
+  const box = document.getElementById('cooldown-box');
+  box.classList.add('show');
+  document.getElementById('btn-claim').disabled = true;
+
+  let remaining = Math.max(0, Math.round(ms / 1000));
+  function tick() {
+    if (remaining <= 0) {
+      clearInterval(cooldownInterval);
+      cooldownInterval = null;
+      box.classList.remove('show');
+      document.getElementById('btn-claim').disabled = false;
+      addLog('⏰ Cooldown xong! Có thể claim lại rồi.', 'ok');
+      return;
+    }
+    const h = Math.floor(remaining / 3600);
+    const m = Math.floor((remaining % 3600) / 60);
+    const s = remaining % 60;
+    document.getElementById('cooldown-timer').textContent =
+      String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+    remaining--;
+  }
+  tick();
+  cooldownInterval = setInterval(tick, 1000);
+}
+
+// ── Log ───────────────────────────────────────────────────────────────────
+function addLog(msg, type = 'info') {
+  const log = document.getElementById('log');
+  const line = document.createElement('div');
+  line.className = 'line-' + type;
+  const time = new Date().toLocaleTimeString('vi-VN', { hour12: false });
+  line.textContent = `[${time}] ${msg}`;
+  log.appendChild(line);
+  log.scrollTop = log.scrollHeight;
+}
+function clearLog() {
+  document.getElementById('log').innerHTML = '';
+}
+
+// ── Main claim ────────────────────────────────────────────────────────────
+async function startClaim() {
+  const token      = document.getElementById('inp-token').value.trim();
+  const provider   = document.getElementById('inp-provider').value;
+  const captchaKey = document.getElementById('inp-captchaKey').value.trim();
+
+  if (!token) { addLog('❌ Chưa nhập token!', 'err'); return; }
+
+  saveToStorage();
+  updateTokenBadge(token);
+
+  const btn = document.getElementById('btn-claim');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span> Đang claim...';
+
+  addLog(`🚀 Bắt đầu claim lần ${currentRound}/3 (dự kiến +${REWARDS[currentRound-1]}xu)...`, 'info');
+
+  try {
+    const body = {
+      token,
+      round: currentRound,
+      provider: provider !== 'manual' ? provider : 'yescaptcha'
+    };
+    if (provider === 'manual' && captchaToken) {
+      body.hcaptchaToken = captchaToken;
+    } else if (provider !== 'manual' && captchaKey) {
+      body.captchaKey = captchaKey;
+      body.provider   = provider;
+    }
+
+    const resp = await fetch('/api/claim', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const data = await resp.json();
+
+    if (data.needCaptcha || (!data.status && !data.claimed && !data.cooldownMs)) {
+      // cần captcha mà chưa có
+      addLog('⚠ Cần giải captcha trước!', 'warn');
+      if (provider !== 'manual') addLog('→ Nhập captchaKey của YesCaptcha/2Captcha', 'warn');
+      btn.disabled = false;
+      btn.innerHTML = `🚀 Claim ngay (lần ${currentRound}/3)`;
+      return;
+    }
+
+    if (data.cooldownMs && !data.claimed) {
+      addLog(`⏳ Đang trong cooldown (${data.cooldownSec}s)`, 'warn');
+      startCooldown(data.cooldownMs);
+      btn.innerHTML = `🚀 Claim ngay (lần ${currentRound}/3)`;
+      return;
+    }
+
+    if (!resp.ok || !data.status) {
+      addLog('❌ ' + (data.message || 'Claim thất bại'), 'err');
+      btn.disabled = false;
+      btn.innerHTML = `🚀 Claim ngay (lần ${currentRound}/3)`;
+      return;
+    }
+
+    // SUCCESS
+    const reward = data.amount || REWARDS[currentRound - 1];
+    totalEarned += reward;
+    addLog(`✅ Lần ${currentRound}: +${reward}xu | Số dư: ${data.balance ?? '?'} | ${data.username || ''} | ${data.tookMs}ms`, 'ok');
+
+    // reset captcha
+    captchaToken = '';
+    document.getElementById('captcha-preview').textContent = '';
+    if (window.hcaptcha && hcaptchaWidgetId !== null) {
+      try { hcaptcha.reset(hcaptchaWidgetId); } catch(e){}
+    }
+
+    if (currentRound < 3) {
+      currentRound++;
+      updateRoundsUI();
+      addLog(`▶ Chuyển sang lần ${currentRound}/3...`, 'info');
+      btn.disabled = false;
+    } else {
+      // All 3 rounds done
+      currentRound = 3; // keep at 3
+      document.getElementById('round-3').classList.remove('active');
+      document.getElementById('round-3').classList.add('done');
+      document.getElementById('progressFill').style.width = '100%';
+      document.getElementById('totalEarned').textContent = totalEarned + 'xu';
+      addLog(`🎉 Hoàn thành 3 lần! Tổng: +${totalEarned}xu. Chờ cooldown rồi reset.`, 'ok');
+      addLog(`⏳ Đang kiểm tra cooldown...`, 'info');
+      // Re-check for cooldown info
+      if (data.cooldownMs) startCooldown(data.cooldownMs);
+      // Reset rounds for next session
+      setTimeout(() => {
+        currentRound = 1;
+        totalEarned  = 0;
+        updateRoundsUI();
+        addLog('🔄 Đã reset — sẵn sàng cho session mới!', 'info');
+      }, 3000);
+    }
+
+  } catch(e) {
+    addLog('❌ Lỗi network: ' + e.message, 'err');
+    btn.disabled = false;
+  }
+
+  btn.innerHTML = `🚀 Claim ngay (lần ${currentRound}/3)`;
+  btn.disabled = false;
+  updateRoundsUI();
+}
+
+// ── Fetch info ─────────────────────────────────────────────────────────────
+async function fetchInfo() {
+  const token = document.getElementById('inp-token').value.trim();
+  if (!token) { alert('Nhập token trước!'); return; }
+
+  const btn = document.getElementById('btn-fetch-info');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span>';
+
+  try {
+    const resp = await fetch('/api/info?token=' + encodeURIComponent(token));
+    const data = await resp.json();
+
+    if (!data.status) {
+      document.getElementById('info-placeholder').textContent = '❌ ' + data.message;
+      document.getElementById('info-content').classList.add('hidden');
+      return;
+    }
+
+    document.getElementById('info-placeholder').classList.add('hidden');
+    document.getElementById('info-content').classList.remove('hidden');
+
+    const a = data.account || {};
+    document.getElementById('i-username').textContent = a.username || '—';
+    document.getElementById('i-coins').textContent    = (a.coins ?? '—') + ' xu';
+    document.getElementById('i-discord').textContent  = a.discord || '—';
+    document.getElementById('i-servers').textContent  = data.servers?.count ?? '—';
+
+    // Servers
+    const sl = document.getElementById('i-server-list');
+    sl.innerHTML = '';
+    (data.servers?.list || []).forEach(s => {
+      const status = (s.status || '').toLowerCase();
+      const dotClass = status === 'running' || status === 'online' ? 'status-online'
+                     : status === 'stopped' || status === 'offline' ? 'status-offline' : 'status-other';
+      sl.innerHTML += `<div class="server-row"><span class="sname">${s.name||s.id}</span><div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2)"><span>${s.type||''}</span><div class="status-dot ${dotClass}"></div></div></div>`;
+    });
+    if (!data.servers?.list?.length) sl.innerHTML = '<p style="font-size:13px;color:var(--text2)">Không có server</p>';
+
+    // Transactions
+    const tl = document.getElementById('i-tx-list');
+    tl.innerHTML = '';
+    (data.recentTransactions || []).forEach(t => {
+      const pos = (t.amount || 0) >= 0;
+      tl.innerHTML += `<div class="tx-row"><span>${t.text||t.description||'tx'}</span><span class="tx-amount ${pos?'pos':'neg'}">${pos?'+':''}${t.amount||0}</span></div>`;
+    });
+    if (!data.recentTransactions?.length) tl.innerHTML = '<p style="font-size:13px;color:var(--text2)">Không có giao dịch</p>';
+
+    // Free coins status
+    const fc = data.freeCoins || {};
+    const fs = document.getElementById('i-free-status');
+    fs.innerHTML = fc.claimable
+      ? `<span style="color:var(--accent)">✅ Có thể claim ngay!</span>`
+      : `<span style="color:var(--warn)">⏳ Cooldown còn: ${fc.cooldownSec ?? '?'}s</span>`;
+
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = 'Lấy info';
+  }
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────
+document.getElementById('inp-provider').addEventListener('change', onProviderChange);
+document.getElementById('inp-token').addEventListener('input', e => updateTokenBadge(e.target.value));
+
+loadFromStorage();
+updateRoundsUI();
+ensureHcaptcha();
+</script>
+</body>
+</html>
